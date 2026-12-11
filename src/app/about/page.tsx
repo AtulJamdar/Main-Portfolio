@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useLayoutEffect, useRef } from "react";
 import Image from "next/image";
+import { motion, useReducedMotion } from "framer-motion";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import { Mail, Calendar, MapPin, Award, CheckCircle2 } from "lucide-react";
@@ -11,33 +12,25 @@ const TABS = [
     title: "Full-Stack Developer",
     date: "June 2024 - Present",
     subtitle: "MERN, TypeScript, Next.js",
-    color: "blue",
-    barTop: "40px",
-    barHeight: "190px"
+    color: "blue"
   },
   {
     title: "Freelance Consultant",
     date: "2024 - Present",
     subtitle: "SaaS Scaling & Audits",
-    color: "pink",
-    barTop: "230px",
-    barHeight: "190px"
+    color: "pink"
   },
   {
     title: "Achievements",
     date: "Suryabharat 2026",
     subtitle: "TechFest 🏆 Secured 2nd Place",
-    color: "amber",
-    barTop: "420px",
-    barHeight: "190px"
+    color: "amber"
   },
   {
     title: "Certifications",
     date: "Completed",
     subtitle: "freeCodeCamp Certifications",
-    color: "emerald",
-    barTop: "610px",
-    barHeight: "40px"
+    color: "emerald"
   }
 ];
 
@@ -51,12 +44,46 @@ export default function AboutPage() {
     useRef<HTMLDivElement>(null)
   ];
 
-  // Track scroll position to update the active tab in the timeline on desktop
+  const shouldReduceMotion = useReducedMotion();
+
+  // Real positions of the timeline dots, measured from the DOM so the glowing
+  // bar always starts and ends exactly on a dot (no hard-coded pixel values).
+  const timelineRef = useRef<HTMLDivElement>(null);
+  const dotRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const [timeline, setTimeline] = useState<{ centers: number[]; height: number } | null>(null);
+
+  useLayoutEffect(() => {
+    const container = timelineRef.current;
+    if (!container) return;
+
+    const measure = () => {
+      const height = container.offsetHeight;
+      if (height === 0) return; // sidebar is hidden below the lg breakpoint
+      const top = container.getBoundingClientRect().top;
+      const centers = dotRefs.current.map((dot) => {
+        if (!dot) return 0;
+        const r = dot.getBoundingClientRect();
+        return r.top - top + r.height / 2;
+      });
+      setTimeline({ centers, height });
+    };
+
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(container);
+    document.fonts?.ready.then(measure);
+    return () => ro.disconnect();
+  }, []);
+
+  // Track scroll position to update the active tab in the timeline.
+  // A thin line at the vertical centre of the viewport: the description that
+  // crosses it becomes active. This also works for very tall sections (the old
+  // 10% threshold could never be reached by the tall Certifications block).
   useEffect(() => {
     const observerOptions = {
       root: null,
-      rootMargin: "-40% 0px -40% 0px",
-      threshold: 0.1
+      rootMargin: "-49% 0px -50% 0px",
+      threshold: 0
     };
 
     const observer = new IntersectionObserver((entries) => {
@@ -77,8 +104,10 @@ export default function AboutPage() {
     };
   }, []);
 
+  // No direct setActiveTab here: the observer moves the timeline step by step
+  // while the page scrolls, so it stays in sync with the descriptions instead
+  // of jumping ahead and then back through the sections in between.
   const scrollToSection = (index: number) => {
-    setActiveTab(index);
     sectionRefs[index].current?.scrollIntoView({
       behavior: "smooth",
       block: "center"
@@ -238,17 +267,32 @@ export default function AboutPage() {
               
               {/* Sticky Timeline Sidebar (Desktop only) */}
               <div className="hidden lg:block lg:w-[32%] sticky top-36 h-[650px] z-20">
-                <div className="h-full flex flex-col justify-between py-10 relative pl-1">
-                  
-                  {/* Glowing Vertical Timeline Bar */}
-                  <div className="absolute left-[15px] top-[40px] bottom-[40px] w-0.5 bg-zinc-900" />
-                  <div 
-                    className="absolute left-[15px] w-0.5 bg-gradient-to-b from-blue-500 via-purple-500 to-pink-500 transition-all duration-500"
-                    style={{ 
-                      top: TABS[activeTab]?.barTop || "40px",
-                      height: TABS[activeTab]?.barHeight || "190px"
-                    }}
-                  />
+                <div ref={timelineRef} className="h-full flex flex-col justify-between py-10 relative pl-1">
+
+                  {/* Glowing Vertical Timeline Bar (centred on the dots) */}
+                  <div className="absolute left-[19px] top-[40px] bottom-[40px] w-0.5 bg-zinc-900" />
+                  {timeline && (() => {
+                    const { centers, height } = timeline;
+                    const trackBottom = height - 40;
+                    const start = centers[activeTab] ?? 40;
+                    const end = activeTab < TABS.length - 1 ? centers[activeTab + 1] : trackBottom;
+                    const length = Math.max(end - start, 2);
+                    // GPU-only animation (translate + scale), spring keeps it
+                    // smooth even when the target changes mid-animation.
+                    return (
+                      <motion.div
+                        aria-hidden
+                        className="absolute left-[19px] top-0 w-0.5 h-full origin-top bg-gradient-to-b from-blue-500 via-purple-500 to-pink-500 will-change-transform"
+                        initial={false}
+                        animate={{ y: start, scaleY: length / height }}
+                        transition={
+                          shouldReduceMotion
+                            ? { duration: 0 }
+                            : { type: "spring", stiffness: 70, damping: 18, mass: 1 }
+                        }
+                      />
+                    );
+                  })()}
 
                   {TABS.map((tab, idx) => {
                     const isActive = activeTab === idx;
@@ -271,23 +315,24 @@ export default function AboutPage() {
                         onClick={() => scrollToSection(idx)}
                         className="relative pl-10 text-left group transition-all duration-300 cursor-pointer"
                       >
-                        <div 
-                          className={`absolute left-0 w-8 h-8 rounded-full border flex items-center justify-center transition-all duration-500 ${
+                        <div
+                          ref={(el) => { dotRefs.current[idx] = el; }}
+                          className={`absolute left-0 w-8 h-8 rounded-full border flex items-center justify-center transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                             isActive 
                               ? `${bgClass} scale-110 shadow-lg` 
                               : "bg-zinc-950 border-zinc-800 group-hover:border-zinc-700"
                           }`}
                         >
-                          <div className={`w-2.5 h-2.5 rounded-full transition-colors duration-500 ${isActive ? "bg-white" : "bg-zinc-700 group-hover:bg-zinc-500"}`} />
+                          <div className={`w-2.5 h-2.5 rounded-full transition-colors duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${isActive ? "bg-white" : "bg-zinc-700 group-hover:bg-zinc-500"}`} />
                         </div>
                         <div className="space-y-0.5">
-                          <p className={`text-[10px] font-mono font-bold uppercase transition-colors duration-300 ${isActive ? colorClass : "text-zinc-500"}`}>
+                          <p className={`text-[10px] font-mono font-bold uppercase transition-colors duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${isActive ? colorClass : "text-zinc-500"}`}>
                             {tab.date}
                           </p>
-                          <h3 className={`text-xl font-black transition-colors duration-300 ${isActive ? "text-white" : "text-zinc-550"}`}>
+                          <h3 className={`text-xl font-black transition-colors duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${isActive ? "text-white" : "text-zinc-550"}`}>
                             {tab.title}
                           </h3>
-                          <p className={`text-xs font-mono transition-colors duration-300 ${isActive ? "text-zinc-400" : "text-zinc-600"}`}>
+                          <p className={`text-xs font-mono transition-colors duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${isActive ? "text-zinc-400" : "text-zinc-600"}`}>
                             {tab.subtitle}
                           </p>
                         </div>
@@ -439,7 +484,9 @@ export default function AboutPage() {
                     <div className="w-full xl:w-[380px] shrink-0">
                       <div className="group relative rounded-[24px] overflow-hidden bg-zinc-950 border border-white/10 hover:border-amber-500/30 transition-all duration-500 shadow-2xl">
                         <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/10 to-transparent z-10 opacity-60 pointer-events-none" />
-                        <img 
+                        <img
+                          loading="lazy"
+                          decoding="async"
                           src="/assets/Achivement_1.jpeg" 
                           alt="MindSweeper Award 2nd Place" 
                           className="w-full object-cover rounded-[24px] transition-transform duration-500 ease-out group-hover:scale-[1.03]"
@@ -505,7 +552,9 @@ export default function AboutPage() {
                       {/* Certificate Image Frame */}
                       <div className="w-full xl:w-[380px] shrink-0">
                         <div className="group relative rounded-[24px] overflow-hidden bg-zinc-950 border border-white/10 hover:border-emerald-500/30 transition-all duration-500 shadow-2xl">
-                          <img 
+                          <img
+                            loading="lazy"
+                            decoding="async"
                             src="/assets/Certificate_1.png" 
                             alt="Responsive Web Design Certification" 
                             className="w-full object-cover rounded-[24px] transition-transform duration-500 ease-out group-hover:scale-[1.03]"
@@ -556,7 +605,9 @@ export default function AboutPage() {
                       {/* Certificate Image Frame */}
                       <div className="w-full xl:w-[380px] shrink-0">
                         <div className="group relative rounded-[24px] overflow-hidden bg-zinc-950 border border-white/10 hover:border-emerald-500/30 transition-all duration-500 shadow-2xl">
-                          <img 
+                          <img
+                            loading="lazy"
+                            decoding="async"
                             src="/assets/Certificate_2.png" 
                             alt="Relational Database Certification" 
                             className="w-full object-cover rounded-[24px] transition-transform duration-500 ease-out group-hover:scale-[1.03]"

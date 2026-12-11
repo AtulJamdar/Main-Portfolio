@@ -40,17 +40,36 @@ export function IconCloud({ images, options }: DynamicCloudProps) {
 
   useEffect(() => {
     const el = containerRef.current;
-    if (!el || typeof IntersectionObserver === "undefined") return;
+    if (!el) return;
 
+    let idleId: number | undefined;
+    let timeoutId: ReturnType<typeof setTimeout> | undefined;
+
+    // Mount the cloud ONCE, shortly before it scrolls into view, and keep it.
+    // Before: it was unmounted/re-created every time it left/entered the
+    // viewport, rebuilding the canvas + re-decoding 18 icons mid-scroll (jank).
+    // The start is deferred to an idle moment so it never competes with the
+    // hero animations and hydration on first load.
     const observer = new IntersectionObserver(
       ([entry]) => {
-        setIsVisible(entry.isIntersecting);
+        if (!entry.isIntersecting) return;
+        observer.disconnect();
+        const start = () => setIsVisible(true);
+        if ("requestIdleCallback" in window) {
+          idleId = window.requestIdleCallback(start, { timeout: 800 });
+        } else {
+          timeoutId = setTimeout(start, 200);
+        }
       },
-      { threshold: 0.05 }
+      { rootMargin: "200px 0px" }
     );
 
     observer.observe(el);
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      if (idleId !== undefined) window.cancelIdleCallback(idleId);
+      if (timeoutId !== undefined) clearTimeout(timeoutId);
+    };
   }, []);
 
   const mergedOptions = { ...cloudProps.options, ...options };

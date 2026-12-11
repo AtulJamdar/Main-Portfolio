@@ -49,6 +49,10 @@ const images = slugs.map(
   (slug) => `https://cdn.simpleicons.org/${slug}/${slug}`
 );
 
+// Stable object: an inline literal changed on every re-render of About
+// (e.g. clicking "copy email"), which made the icon cloud restart.
+const ICON_CLOUD_OPTIONS = { maxSpeed: 0.015, minSpeed: 0.005 };
+
 const PROCESS_ITEMS = [
   {
     title: "Design & User Experience",
@@ -106,7 +110,7 @@ export default function About() {
               <div className="my-6 flex-grow relative flex items-center justify-center min-h-[340px]">
                 {/* FIX 4: Guard scale transform with reduced-motion */}
                 <div className={`relative flex size-full items-center justify-center overflow-hidden scale-100 ${!shouldReduceMotion ? "group-hover:scale-105" : ""} transition-transform duration-500`}>
-                  <IconCloud images={images} options={{ maxSpeed: 0.015, minSpeed: 0.005 }} />
+                  <IconCloud images={images} options={ICON_CLOUD_OPTIONS} />
                 </div>
               </div>
             </div>

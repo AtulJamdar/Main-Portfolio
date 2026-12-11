@@ -486,12 +486,12 @@ const ProjectDetailItem = React.memo(function ProjectDetailItem({
         opacity: 0,
         x: shouldReduceMotion ? 0 : -32,
         transition: {
-          duration: 0.55,
+          duration: 0.42,
           ease: [0.4, 0, 0.6, 1], // smooth ease-in-out, not abrupt
         },
       }}
       transition={{
-        duration: 0.65,
+        duration: 0.7,
         ease: [0.22, 1, 0.36, 1], // decelerates gently into rest
       }}
       // willChange applied ONLY during active animation, removed on completion
@@ -524,9 +524,9 @@ const ProjectDetailItem = React.memo(function ProjectDetailItem({
             }}
             animate={{ opacity: 1, y: 0 }}
             transition={{
-              duration: 0.5,
+              duration: 0.55,
               ease: [0.22, 1, 0.36, 1],
-              delay: 0.1 + idx * 0.055,
+              delay: 0.1 + idx * 0.05,
             }}
             className="flex items-start gap-3"
           >
@@ -548,9 +548,9 @@ const ProjectDetailItem = React.memo(function ProjectDetailItem({
             }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             transition={{
-              duration: 0.45,
+              duration: 0.5,
               ease: [0.22, 1, 0.36, 1],
-              delay: 0.15 + techIdx * 0.05,
+              delay: 0.18 + techIdx * 0.05,
             }}
             className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-black/40 border border-white/10 text-xs font-sans font-medium text-white hover:border-white/20 transition-all duration-300 cursor-default"
           >
@@ -575,25 +575,26 @@ export default function Projects() {
   }, []);
 
   useEffect(() => {
-    // Single IntersectionObserver created once on mount
+    // Single IntersectionObserver created once on mount.
+    // A thin band at the vertical centre of the viewport: the card crossing the
+    // centre line becomes active, so switches happen at the same scroll point
+    // for every project (in both scroll directions).
     const observer = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
           if (entry.isIntersecting) {
             const index = Number(entry.target.getAttribute("data-index"));
             if (!isNaN(index)) {
-              // startTransition ensures the animated content swap does not block smooth scroll
-              React.startTransition(() => {
-                setActiveIdx((prev) => (prev !== index ? index : prev));
-              });
+              // Urgent update (no startTransition) so the swap starts immediately
+              setActiveIdx((prev) => (prev !== index ? index : prev));
             }
           }
         });
       },
       {
         root: null,
-        rootMargin: "-30% 0px -30% 0px",
-        threshold: 0.3,
+        rootMargin: "-49% 0px -50% 0px",
+        threshold: 0,
       }
     );
 
