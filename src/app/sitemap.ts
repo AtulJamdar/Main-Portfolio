@@ -1,51 +1,27 @@
-import { MetadataRoute } from "next";
+import type { MetadataRoute } from "next";
+import { SITE_URL } from "@/content/site";
+import { PROJECTS } from "@/content/projects";
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const baseUrl = "https://atuljamdar.com";
-  const currentDate = new Date();
-
+  const now = new Date();
+  const pages: { path: string; priority: number; freq: "weekly" | "monthly" }[] = [
+    { path: "", priority: 1, freq: "weekly" },
+    { path: "/projects", priority: 0.9, freq: "weekly" },
+    { path: "/about", priority: 0.8, freq: "monthly" },
+    { path: "/contact", priority: 0.7, freq: "monthly" },
+  ];
   return [
-    {
-      url: `${baseUrl}/`,
-      lastModified: currentDate,
-      changeFrequency: "weekly",
-      priority: 1.0
-    },
-    {
-      url: `${baseUrl}/projects`,
-      lastModified: currentDate,
-      changeFrequency: "weekly",
-      priority: 0.8
-    },
-    {
-      url: `${baseUrl}/about`,
-      lastModified: currentDate,
-      changeFrequency: "monthly",
-      priority: 0.7
-    },
-    {
-      url: `${baseUrl}/experience`,
-      lastModified: currentDate,
-      changeFrequency: "monthly",
-      priority: 0.7
-    },
-    {
-      url: `${baseUrl}/services`,
-      lastModified: currentDate,
-      changeFrequency: "weekly",
-      priority: 0.8
-    },
-    {
-      url: `${baseUrl}/contact`,
-      lastModified: currentDate,
-      changeFrequency: "monthly",
-      priority: 0.7
-    },
-    {
-      url: `${baseUrl}/case-studies`,
-      lastModified: currentDate,
-      changeFrequency: "weekly",
-      priority: 0.8
-    }
+    ...pages.map((p) => ({
+      url: `${SITE_URL}${p.path || "/"}`,
+      lastModified: now,
+      changeFrequency: p.freq,
+      priority: p.priority,
+    })),
+    ...PROJECTS.map((p) => ({
+      url: `${SITE_URL}/projects/${p.slug}`,
+      lastModified: now,
+      changeFrequency: "monthly" as const,
+      priority: 0.8,
+    })),
   ];
 }

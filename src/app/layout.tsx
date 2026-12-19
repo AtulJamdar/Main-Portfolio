@@ -1,86 +1,88 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Schibsted_Grotesk } from "next/font/google";
 import "./globals.css";
+import { SITE_URL, site } from "@/content/site";
+import Header from "@/components/site/Header";
+import Footer from "@/components/site/Footer";
 
-// Self-hosted at build time by next/font: no render-blocking request to
-// Google Fonts on first load and no layout shift when the font swaps in.
-const geistSans = Geist({
+const schibsted = Schibsted_Grotesk({
   subsets: ["latin"],
-  variable: "--font-geist-sans",
+  weight: "variable",
+  style: ["normal", "italic"],
+  variable: "--font-schibsted",
   display: "swap",
 });
-
-const geistMono = Geist_Mono({
-  subsets: ["latin"],
-  variable: "--font-geist-mono",
-  display: "swap",
-});
-import { ThemeProvider } from "@/components/theme-provider";
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
+  themeColor: "#F6F4EF",
+  colorScheme: "light",
 };
 
 export const metadata: Metadata = {
-  title: "Atul Jamdar // Full-Stack Web Architect & SaaS Engineer",
-  description: "Elite freelance software engineer. I build high-performance web applications, robust serverless platforms, and conversion-focused digital systems for startups & scaleups.",
-  keywords: [
-    "Freelance Developer",
-    "SaaS Engineer",
-    "Next.js Architect",
-    "Full-Stack Developer",
-    "React Performance Specialist",
-    "Web Application Architect"
-  ],
-  authors: [{ name: "Atul Jamdar" }],
-  robots: "index, follow",
+  metadataBase: new URL(SITE_URL),
+  title: {
+    default: `${site.name} — Full-stack developer`,
+    template: `%s — ${site.name}`,
+  },
+  description: site.description,
+  authors: [{ name: site.name, url: SITE_URL }],
+  creator: site.name,
+  robots: { index: true, follow: true },
+  alternates: { canonical: "/" },
   openGraph: {
-    title: "Atul Jamdar // Full-Stack Web Architect & SaaS Engineer",
-    description: "Elite freelance software engineer. I build high-performance web applications, robust serverless platforms, and conversion-focused digital systems for startups & scaleups.",
+    title: `${site.name} — Full-stack developer`,
+    description: site.description,
     type: "website",
     locale: "en_US",
-    siteName: "Atul Jamdar Portfolio"
-  }
+    url: SITE_URL,
+    siteName: site.name,
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: `${site.name} — Full-stack developer`,
+    description: site.description,
+  },
 };
 
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
-  const schemaMarkup = {
-    "@context": "https://schema.org",
-    "@type": "Person",
-    "name": "Atul Jamdar",
-    "jobTitle": "Full-Stack Web Architect & SaaS Product Engineer",
-    "url": "https://atuljamdar.com",
-    "alumniOf": {
-      "@type": "Organization",
-      "name": "Cravita Technologies"
-    },
-    "knowsAbout": [
-      "TypeScript", "JavaScript", "Python", "React.js", "Next.js", "Node.js", "Express.js", "FastAPI", "PostgreSQL", "MongoDB", "OpenAI API", "Docker", "DevOps"
-    ],
-    "description": "Elite freelance software engineer. I build high-performance web applications, robust serverless platforms, and AI systems."
-  };
+const personSchema = {
+  "@context": "https://schema.org",
+  "@type": "Person",
+  name: site.name,
+  jobTitle: "Full-stack developer",
+  url: SITE_URL,
+  email: `mailto:${site.email}`,
+  sameAs: [site.socials.github, site.socials.linkedin],
+  address: {
+    "@type": "PostalAddress",
+    addressLocality: site.location.city,
+    addressRegion: site.location.region,
+    addressCountry: site.location.countryCode,
+  },
+  knowsAbout: ["TypeScript", "React", "Next.js", "Node.js", "Express", "PostgreSQL", "MongoDB", "Redis"],
+  description: site.description,
+};
 
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html
-      lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full scroll-smooth antialiased`}
-      suppressHydrationWarning
-    >
+    <html lang="en" id="top" className={`${schibsted.variable} antialiased`}>
       <head>
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(schemaMarkup) }}
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(personSchema).replace(/</g, "\\u003c") }}
         />
       </head>
-      <body className="min-h-full flex flex-col bg-zinc-950 text-zinc-50 select-none">
-        <ThemeProvider attribute="class" defaultTheme="dark" enableSystem={false}>
-          {children}
-        </ThemeProvider>
+      <body className="min-h-dvh">
+        <a
+          href="#main"
+          className="fixed left-4 top-4 z-50 -translate-y-20 rounded bg-ink px-4 py-2 text-[14px] text-paper focus:translate-y-0"
+        >
+          Skip to content
+        </a>
+        <Header />
+        <main id="main">{children}</main>
+        <Footer />
       </body>
     </html>
   );
